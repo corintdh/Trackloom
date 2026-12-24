@@ -121,7 +121,7 @@ public:
         infoLabel.setJustificationType (juce::Justification::centredLeft);
         addAndMakeVisible (infoLabel);
 
-        setSize (760, 500);
+        setSize (760, 520);
         setAudioChannels (0, 2);
     }
 
@@ -196,7 +196,7 @@ public:
 
         titleLabel.setBounds (header.removeFromTop (29));
         subtitleLabel.setBounds (header.removeFromTop (18));
-        statusLabel.setBounds (getWidth() - 220, 74, 150, 24);
+        statusLabel.setBounds (getWidth() - 220, 50, 150, 24);
 
         area.removeFromTop (42);
         auto controls = area.reduced (22, 18);
@@ -204,15 +204,15 @@ public:
         frequencyLabel.setBounds (controls.removeFromTop (22));
         controls.removeFromTop (8);
         frequencySlider.setBounds (controls.removeFromTop (42));
-        controls.removeFromTop (24);
+        controls.removeFromTop (16);
 
         volumeLabel.setBounds (controls.removeFromTop (22));
         controls.removeFromTop (8);
         volumeSlider.setBounds (controls.removeFromTop (42));
-        controls.removeFromTop (30);
+        controls.removeFromTop (18);
 
         startButton.setBounds (controls.removeFromTop (42).withWidth (160));
-        controls.removeFromTop (18);
+        controls.removeFromTop (12);
         infoLabel.setBounds (controls.removeFromTop (36));
     }
 
@@ -263,7 +263,7 @@ private:
         {
             setUsingNativeTitleBar (true);
             setContentOwned (new MainComponent(), true);
-            centreWithSize (760, 500);
+            centreWithSize (760, 520);
             setResizable (true, true);
             setVisible (true);
         }
