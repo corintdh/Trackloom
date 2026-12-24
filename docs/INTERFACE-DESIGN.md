@@ -4,6 +4,10 @@ Status: initial design direction
 Theme: Dark  
 Primary accent: Purple
 
+## Related design documents
+
+- [Arrangement Workspace Design](ARRANGEMENT-DESIGN.md) — detailed layout and editing behavior for the main song timeline.
+
 ## Design goals
 
 Trackloom should feel like a focused, modern desktop music-production environment. The interface should be clear at a glance, keep the arrangement central, and use consistent controls across the studio, piano roll, mixer, and plugin windows.
