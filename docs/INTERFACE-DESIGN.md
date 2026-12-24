@@ -8,6 +8,7 @@ Primary accent: Purple
 
 - [Arrangement Workspace Design](ARRANGEMENT-DESIGN.md) — detailed layout and editing behavior for the main song timeline.
 - [Piano Roll Design](PIANO-ROLL-DESIGN.md) — MIDI note editing, piano keyboard, grid, velocity lane, and editing tools.
+- [Mixer Design](MIXER-DESIGN.md) — channel strips, meters, faders, inserts, sends, buses, and master output.
 
 ## Design goals
 
@@ -65,6 +66,7 @@ The arrangement should receive the most screen space. The browser and mixer shou
 - Clips have distinct visual identities and selection outlines.
 - The playhead uses the purple accent.
 - Track selection must remain distinguishable from clip selection.
+- See [Arrangement Workspace Design](ARRANGEMENT-DESIGN.md) for detailed editing behavior.
 
 ### Piano roll
 
@@ -81,6 +83,7 @@ The arrangement should receive the most screen space. The browser and mixer shou
 - The master channel is visually distinct without overpowering the other channels.
 - Meters use clear level and clipping indications.
 - Fader values and pan positions must be readable and adjustable.
+- See [Mixer Design](MIXER-DESIGN.md) for channel, routing, effects, and metering behavior.
 
 ### Plugin and instrument windows
 
