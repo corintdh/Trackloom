@@ -42,6 +42,7 @@ Trackloom's dark theme and purple accent palette, along with the planned studio 
 Detailed workspace specifications:
 - [Arrangement Workspace](docs/ARRANGEMENT-DESIGN.md)
 - [Piano Roll](docs/PIANO-ROLL-DESIGN.md)
+- [Mixer](docs/MIXER-DESIGN.md)
 
 ## Project direction
 
