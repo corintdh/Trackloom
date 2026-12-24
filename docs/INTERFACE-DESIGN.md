@@ -9,6 +9,7 @@ Primary accent: Purple
 - [Arrangement Workspace Design](ARRANGEMENT-DESIGN.md) — detailed layout and editing behavior for the main song timeline.
 - [Piano Roll Design](PIANO-ROLL-DESIGN.md) — MIDI note editing, piano keyboard, grid, velocity lane, and editing tools.
 - [Mixer Design](MIXER-DESIGN.md) — channel strips, meters, faders, inserts, sends, buses, and master output.
+- [Instrument Browser Design](INSTRUMENT-BROWSER-DESIGN.md) — instrument search, categories, favorites, audition, and loading.
 
 ## Design goals
 
@@ -85,6 +86,13 @@ The arrangement should receive the most screen space. The browser and mixer shou
 - Fader values and pan positions must be readable and adjustable.
 - See [Mixer Design](MIXER-DESIGN.md) for channel, routing, effects, and metering behavior.
 
+### Instrument browser
+
+- The left browser provides search, quick destinations, and expandable instrument categories.
+- Results show instrument family, useful tags, favorite state, preview, and load actions.
+- Preview and load controls must reflect real engine and library state.
+- See [Instrument Browser Design](INSTRUMENT-BROWSER-DESIGN.md) for the detailed specification.
+
 ### Plugin and instrument windows
 
 - Plugin windows follow the same dark theme and typography.
@@ -107,7 +115,8 @@ The arrangement should receive the most screen space. The browser and mixer shou
 2. Build the main studio shell with resizable browser, arrangement, and mixer regions.
 3. Implement real transport and track state behind the studio controls.
 4. Build the functional piano roll and mixer interactions.
-5. Extend the same design system to instruments, effects, settings, and plugin management.
+5. Build the instrument browser and connect it to real instrument assets and engine state.
+6. Extend the same design system to effects, settings, and plugin management.
 
 ## Current scope note
 
