@@ -39,6 +39,10 @@ The first configure downloads JUCE 8.0.6. The first Windows build has not yet be
 
 Trackloom's dark theme and purple accent palette, along with the planned studio layout, are documented in [docs/INTERFACE-DESIGN.md](docs/INTERFACE-DESIGN.md).
 
+Detailed workspace specifications:
+- [Arrangement Workspace](docs/ARRANGEMENT-DESIGN.md)
+- [Piano Roll](docs/PIANO-ROLL-DESIGN.md)
+
 ## Project direction
 
 Trackloom is being developed in stages. The first milestone validates real audio output. Later milestones will add the studio workspace, arrangement timeline, browser, mixer, piano roll, instruments, effects, and plugin hosting.
