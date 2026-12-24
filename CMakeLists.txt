@@ -25,6 +25,8 @@ target_sources(Trackloom PRIVATE
     src/Main.cpp
 )
 
+juce_generate_juce_header(Trackloom)
+
 target_compile_definitions(Trackloom PRIVATE
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
