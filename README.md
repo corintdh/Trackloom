@@ -43,6 +43,7 @@ Detailed workspace specifications:
 - [Arrangement Workspace](docs/ARRANGEMENT-DESIGN.md)
 - [Piano Roll](docs/PIANO-ROLL-DESIGN.md)
 - [Mixer](docs/MIXER-DESIGN.md)
+- [Instrument Browser](docs/INSTRUMENT-BROWSER-DESIGN.md)
 
 ## Project direction
 
