@@ -7,6 +7,7 @@ Primary accent: Purple
 ## Related design documents
 
 - [Arrangement Workspace Design](ARRANGEMENT-DESIGN.md) — detailed layout and editing behavior for the main song timeline.
+- [Piano Roll Design](PIANO-ROLL-DESIGN.md) — MIDI note editing, piano keyboard, grid, velocity lane, and editing tools.
 
 ## Design goals
 
@@ -28,7 +29,7 @@ The interface must reflect real application state. A control should not appear i
 | Secondary text | `#A7A3B3` | Supporting labels |
 | Muted text | `#777383` | Disabled or low-priority labels |
 | Purple accent | `#8B5CF6` | Active controls, selection, playhead, primary actions |
-| Purple hover | `#A78BFA` | Hover and focused accent states |
+| Purple hover | `#A78BFA` | Hover and focused accent state |
 | Purple pressed | `#6D28D9` | Pressed accent state |
 | Success | `#34D399` | Successful status |
 | Warning | `#FBBF24` | Warnings |
@@ -72,6 +73,7 @@ The arrangement should receive the most screen space. The browser and mixer shou
 - Velocity editing is available in a lower lane.
 - Snap/grid resolution and note length controls are visible.
 - Selected notes use the purple accent with a visible outline.
+- See [Piano Roll Design](PIANO-ROLL-DESIGN.md) for the detailed editor specification.
 
 ### Mixer
 
