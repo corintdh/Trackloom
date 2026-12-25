@@ -1,4 +1,5 @@
 #include <JuceHeader.h>
+#include <array>
 #include <atomic>
 #include <cmath>
 
@@ -12,6 +13,8 @@ namespace TrackloomColours
     constexpr juce::uint32 secondary = 0xffa7a3b3;
     constexpr juce::uint32 purple = 0xff8b5cf6;
     constexpr juce::uint32 purpleHover = 0xffa78bfa;
+    constexpr juce::uint32 green = 0xff34d399;
+    constexpr juce::uint32 warning = 0xfffbbf24;
 }
 
 class TrackloomLookAndFeel final : public juce::LookAndFeel_V4
@@ -25,6 +28,9 @@ public:
         setColour (juce::TextButton::buttonOnColourId, juce::Colour (TrackloomColours::purple));
         setColour (juce::TextButton::textColourOffId, juce::Colour (TrackloomColours::text));
         setColour (juce::TextButton::textColourOnId, juce::Colour (TrackloomColours::text));
+        setColour (juce::TextEditor::backgroundColourId, juce::Colour (TrackloomColours::raised));
+        setColour (juce::TextEditor::textColourId, juce::Colour (TrackloomColours::text));
+        setColour (juce::TextEditor::outlineColourId, juce::Colour (TrackloomColours::border));
         setColour (juce::Slider::textBoxTextColourId, juce::Colour (TrackloomColours::text));
         setColour (juce::Slider::textBoxBackgroundColourId, juce::Colour (TrackloomColours::raised));
         setColour (juce::Slider::textBoxOutlineColourId, juce::Colour (TrackloomColours::border));
@@ -56,6 +62,106 @@ public:
     }
 };
 
+class TrackLane final : public juce::Component
+{
+public:
+    explicit TrackLane (const juce::String& trackName)
+    {
+        nameLabel.setText (trackName, juce::dontSendNotification);
+        nameLabel.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
+        addAndMakeVisible (nameLabel);
+
+        muteButton.setButtonText ("M");
+        soloButton.setButtonText ("S");
+        muteButton.setEnabled (false);
+        soloButton.setEnabled (false);
+        muteButton.setTooltip ("Mute control will be connected to the audio engine in a later milestone.");
+        soloButton.setTooltip ("Solo control will be connected to the audio engine in a later milestone.");
+        addAndMakeVisible (muteButton);
+        addAndMakeVisible (soloButton);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        auto bounds = getLocalBounds().toFloat();
+        g.setColour (juce::Colour (TrackloomColours::raised));
+        g.fillRoundedRectangle (bounds, 6.0f);
+        g.setColour (juce::Colour (TrackloomColours::border));
+        g.drawRoundedRectangle (bounds.reduced (0.5f), 6.0f, 1.0f);
+
+        auto lane = getLocalBounds().withTrimmedLeft (154).toFloat();
+        g.saveState();
+        g.reduceClipRegion (lane.toNearestInt());
+        g.setColour (juce::Colour (TrackloomColours::border).withAlpha (0.55f));
+        for (int x = 0; x < lane.getWidth(); x += 48)
+            g.drawVerticalLine (154 + x, 0.0f, static_cast<float> (getHeight()));
+        g.restoreState();
+
+        g.setColour (juce::Colour (TrackloomColours::purple).withAlpha (0.12f));
+        g.fillRoundedRectangle (getLocalBounds().withTrimmedLeft (160).toFloat().reduced (5.0f, 10.0f), 4.0f);
+    }
+
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced (8, 5);
+        nameLabel.setBounds (area.removeFromLeft (112));
+        area.removeFromLeft (4);
+        muteButton.setBounds (area.removeFromLeft (24).reduced (1));
+        area.removeFromLeft (3);
+        soloButton.setBounds (area.removeFromLeft (24).reduced (1));
+    }
+
+private:
+    juce::Label nameLabel;
+    juce::TextButton muteButton, soloButton;
+};
+
+class MixerStrip final : public juce::Component
+{
+public:
+    explicit MixerStrip (const juce::String& channelName)
+    {
+        nameLabel.setText (channelName, juce::dontSendNotification);
+        nameLabel.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
+        nameLabel.setJustificationType (juce::Justification::centred);
+        addAndMakeVisible (nameLabel);
+
+        levelSlider.setSliderStyle (juce::Slider::LinearVertical);
+        levelSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 48, 18);
+        levelSlider.setRange (0.0, 1.0, 0.01);
+        levelSlider.setValue (0.75);
+        levelSlider.setEnabled (false);
+        levelSlider.setTooltip ("Mixer faders are visual placeholders; routing and gain control are not implemented yet.");
+        addAndMakeVisible (levelSlider);
+
+        placeholderLabel.setText ("PREVIEW", juce::dontSendNotification);
+        placeholderLabel.setFont (juce::Font (juce::FontOptions (8.5f)));
+        placeholderLabel.setColour (juce::Label::textColourId, juce::Colour (TrackloomColours::secondary));
+        placeholderLabel.setJustificationType (juce::Justification::centred);
+        addAndMakeVisible (placeholderLabel);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (juce::Colour (TrackloomColours::raised));
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
+        g.setColour (juce::Colour (TrackloomColours::border));
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 6.0f, 1.0f);
+    }
+
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced (5);
+        nameLabel.setBounds (area.removeFromTop (20));
+        placeholderLabel.setBounds (area.removeFromBottom (14));
+        levelSlider.setBounds (area.reduced (5, 0));
+    }
+
+private:
+    juce::Label nameLabel, placeholderLabel;
+    juce::Slider levelSlider;
+};
+
 class MainComponent final : public juce::AudioAppComponent
 {
 public:
@@ -64,69 +170,133 @@ public:
         setLookAndFeel (&lookAndFeel);
 
         titleLabel.setText ("TRACKLOOM", juce::dontSendNotification);
-        titleLabel.setFont (juce::Font (juce::FontOptions (22.0f, juce::Font::bold)));
+        titleLabel.setFont (juce::Font (juce::FontOptions (19.0f, juce::Font::bold)));
         titleLabel.setColour (juce::Label::textColourId, juce::Colour (TrackloomColours::text));
         addAndMakeVisible (titleLabel);
 
-        subtitleLabel.setText ("FIRST SOUND  /  AUDIO ENGINE TEST", juce::dontSendNotification);
-        subtitleLabel.setFont (juce::Font (juce::FontOptions (10.5f)));
-        subtitleLabel.setColour (juce::Label::textColourId, juce::Colour (TrackloomColours::secondary));
-        addAndMakeVisible (subtitleLabel);
+        projectLabel.setText ("UNTITLED PROJECT  •  STUDIO PREVIEW", juce::dontSendNotification);
+        styleSecondaryLabel (projectLabel, 9.5f);
+        addAndMakeVisible (projectLabel);
 
-        statusLabel.setText ("AUDIO READY", juce::dontSendNotification);
-        statusLabel.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
-        statusLabel.setColour (juce::Label::textColourId, juce::Colour (TrackloomColours::purpleHover));
-        statusLabel.setJustificationType (juce::Justification::centredRight);
-        addAndMakeVisible (statusLabel);
+        audioStatusLabel.setText ("INITIALIZING AUDIO…", juce::dontSendNotification);
+        audioStatusLabel.setFont (juce::Font (juce::FontOptions (10.0f, juce::Font::bold)));
+        audioStatusLabel.setColour (juce::Label::textColourId, juce::Colour (TrackloomColours::warning));
+        audioStatusLabel.setJustificationType (juce::Justification::centredRight);
+        addAndMakeVisible (audioStatusLabel);
 
-        startButton.setButtonText ("START TONE");
-        startButton.setColour (juce::TextButton::buttonColourId, juce::Colour (TrackloomColours::purple));
-        startButton.onClick = [this]
+        transportPreviewLabel.setText ("TRANSPORT  •  PREVIEW", juce::dontSendNotification);
+        styleSecondaryLabel (transportPreviewLabel, 9.0f);
+        addAndMakeVisible (transportPreviewLabel);
+
+        playButton.setButtonText ("▶");
+        stopButton.setButtonText ("■");
+        recordButton.setButtonText ("●");
+        for (auto* button : { &playButton, &stopButton, &recordButton })
+        {
+            button->setEnabled (false);
+            button->setTooltip ("Project transport is a visual placeholder and is not connected yet.");
+            addAndMakeVisible (*button);
+        }
+        recordButton.setColour (juce::TextButton::textColourOffId, juce::Colour (0xfffb7185));
+
+        browserHeading.setText ("BROWSER", juce::dontSendNotification);
+        styleSectionLabel (browserHeading);
+        addAndMakeVisible (browserHeading);
+
+        searchEditor.setTextToShowWhenEmpty ("Search instruments, samples…", juce::Colour (TrackloomColours::secondary));
+        searchEditor.setFont (juce::Font (juce::FontOptions (11.0f)));
+        addAndMakeVisible (searchEditor);
+
+        for (auto* button : { &instrumentsButton, &samplesButton, &effectsButton })
+        {
+            button->setEnabled (false);
+            addAndMakeVisible (*button);
+        }
+        instrumentsButton.setButtonText ("Instruments");
+        samplesButton.setButtonText ("Samples");
+        effectsButton.setButtonText ("Effects");
+        instrumentsButton.setTooltip ("Instrument browser is planned; this navigation item is a placeholder.");
+        samplesButton.setTooltip ("Sample browser is planned; this navigation item is a placeholder.");
+        effectsButton.setTooltip ("Effects browser is planned; this navigation item is a placeholder.");
+
+        browserHint.setText ("Your sounds and tools will appear here.", juce::dontSendNotification);
+        styleSecondaryLabel (browserHint, 10.0f);
+        browserHint.setJustificationType (juce::Justification::topLeft);
+        addAndMakeVisible (browserHint);
+
+        engineHeading.setText ("AUDIO ENGINE TEST", juce::dontSendNotification);
+        styleSectionLabel (engineHeading);
+        addAndMakeVisible (engineHeading);
+
+        toneButton.setButtonText ("START TEST TONE");
+        toneButton.setColour (juce::TextButton::buttonColourId, juce::Colour (TrackloomColours::purple));
+        toneButton.onClick = [this]
         {
             const auto shouldPlay = ! isTonePlaying.load();
             isTonePlaying.store (shouldPlay);
-            startButton.setButtonText (shouldPlay ? "STOP TONE" : "START TONE");
-            startButton.setToggleState (shouldPlay, juce::dontSendNotification);
-            statusLabel.setText (shouldPlay ? "SIGNAL ACTIVE" : "AUDIO READY", juce::dontSendNotification);
+            toneButton.setButtonText (shouldPlay ? "STOP TEST TONE" : "START TEST TONE");
+            audioStatusLabel.setText (shouldPlay ? "TEST SIGNAL ACTIVE" : "AUDIO READY", juce::dontSendNotification);
         };
-        addAndMakeVisible (startButton);
+        addAndMakeVisible (toneButton);
 
         frequencyLabel.setText ("FREQUENCY", juce::dontSendNotification);
-        styleSectionLabel (frequencyLabel);
+        styleSecondaryLabel (frequencyLabel, 9.0f);
         addAndMakeVisible (frequencyLabel);
-
         frequencySlider.setSliderStyle (juce::Slider::LinearHorizontal);
-        frequencySlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 90, 28);
+        frequencySlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 54, 20);
         frequencySlider.setRange (55.0, 1200.0, 1.0);
         frequencySlider.setValue (440.0);
         frequencySlider.setTextValueSuffix (" Hz");
         frequencySlider.onValueChange = [this] { frequencyHz.store (frequencySlider.getValue()); };
         addAndMakeVisible (frequencySlider);
 
-        volumeLabel.setText ("OUTPUT LEVEL", juce::dontSendNotification);
-        styleSectionLabel (volumeLabel);
-        addAndMakeVisible (volumeLabel);
+        levelLabel.setText ("OUTPUT", juce::dontSendNotification);
+        styleSecondaryLabel (levelLabel, 9.0f);
+        addAndMakeVisible (levelLabel);
+        levelSlider.setSliderStyle (juce::Slider::LinearHorizontal);
+        levelSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 54, 20);
+        levelSlider.setRange (0.0, 1.0, 0.01);
+        levelSlider.setValue (0.2);
+        levelSlider.onValueChange = [this] { outputLevel.store (levelSlider.getValue()); };
+        addAndMakeVisible (levelSlider);
 
-        volumeSlider.setSliderStyle (juce::Slider::LinearHorizontal);
-        volumeSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 90, 28);
-        volumeSlider.setRange (0.0, 1.0, 0.01);
-        volumeSlider.setValue (0.2);
-        volumeSlider.onValueChange = [this] { outputLevel.store (volumeSlider.getValue()); };
-        addAndMakeVisible (volumeSlider);
+        arrangementHeading.setText ("ARRANGEMENT", juce::dontSendNotification);
+        styleSectionLabel (arrangementHeading);
+        addAndMakeVisible (arrangementHeading);
 
-        infoLabel.setText ("A simple sine oscillator to verify that Trackloom can talk to your audio device.",
+        timelineLabel.setText ("BAR       1              2              3              4              5              6              7              8",
+                               juce::dontSendNotification);
+        styleSecondaryLabel (timelineLabel, 9.0f);
+        addAndMakeVisible (timelineLabel);
+
+        addAndMakeVisible (audioTrack);
+        addAndMakeVisible (instrumentTrack);
+        addAndMakeVisible (drumTrack);
+        addAndMakeVisible (referenceTrack);
+
+        mixerHeading.setText ("MIXER  •  VISUAL PREVIEW", juce::dontSendNotification);
+        styleSectionLabel (mixerHeading);
+        addAndMakeVisible (mixerHeading);
+        addAndMakeVisible (audioMixer);
+        addAndMakeVisible (instrumentMixer);
+        addAndMakeVisible (drumMixer);
+        addAndMakeVisible (masterMixer);
+
+        infoLabel.setText ("The studio layout is taking shape. Track editing, project transport, instruments, and mixer routing are not connected yet.",
                            juce::dontSendNotification);
-        infoLabel.setFont (juce::Font (juce::FontOptions (12.0f)));
-        infoLabel.setColour (juce::Label::textColourId, juce::Colour (TrackloomColours::secondary));
-        infoLabel.setJustificationType (juce::Justification::centredLeft);
+        styleSecondaryLabel (infoLabel, 9.5f);
         addAndMakeVisible (infoLabel);
 
-        setSize (760, 520);
+        setSize (1180, 760);
+
+        // AudioAppComponent reports initialization failures through audioDeviceError().
+        // The app remains open so the user can read the error and correct their device settings.
         setAudioChannels (0, 2);
     }
 
     ~MainComponent() override
     {
+        isShuttingDown.store (true);
         shutdownAudio();
         setLookAndFeel (nullptr);
     }
@@ -143,9 +313,7 @@ public:
         if (output == nullptr)
             return;
 
-        const auto startSample = bufferToFill.startSample;
-        const auto numSamples = bufferToFill.numSamples;
-        output->clear (startSample, numSamples);
+        output->clear (bufferToFill.startSample, bufferToFill.numSamples);
 
         if (! isTonePlaying.load() || currentSampleRate <= 0.0)
             return;
@@ -154,7 +322,7 @@ public:
         const auto amplitude = outputLevel.load() * 0.18;
         const auto phaseIncrement = juce::MathConstants<double>::twoPi * frequency / currentSampleRate;
 
-        for (int sample = 0; sample < numSamples; ++sample)
+        for (int sample = 0; sample < bufferToFill.numSamples; ++sample)
         {
             const auto value = static_cast<float> (std::sin (phase) * amplitude);
             phase += phaseIncrement;
@@ -162,72 +330,204 @@ public:
                 phase -= juce::MathConstants<double>::twoPi;
 
             for (int channel = 0; channel < output->getNumChannels(); ++channel)
-                output->setSample (channel, startSample + sample, value);
+                output->setSample (channel, bufferToFill.startSample + sample, value);
         }
     }
 
     void releaseResources() override {}
 
+    void audioDeviceAboutToStart (juce::AudioIODevice* device) override
+    {
+        if (device == nullptr)
+            return;
+
+        const auto message = "AUDIO READY  •  " + juce::String (device->getCurrentSampleRate(), 0) + " HZ";
+        juce::Component::SafePointer<MainComponent> safeThis (this);
+        juce::MessageManager::callAsync ([safeThis, message]
+        {
+            if (safeThis != nullptr && ! safeThis->isShuttingDown.load())
+                safeThis->audioStatusLabel.setText (message, juce::dontSendNotification);
+        });
+    }
+
+    void audioDeviceStopped() override
+    {
+        juce::Component::SafePointer<MainComponent> safeThis (this);
+        juce::MessageManager::callAsync ([safeThis]
+        {
+            if (safeThis != nullptr && ! safeThis->isShuttingDown.load())
+            {
+                safeThis->isTonePlaying.store (false);
+                safeThis->toneButton.setButtonText ("START TEST TONE");
+                safeThis->audioStatusLabel.setText ("AUDIO DEVICE STOPPED", juce::dontSendNotification);
+            }
+        });
+    }
+
+    void audioDeviceError (const juce::String& errorMessage) override
+    {
+        juce::Component::SafePointer<MainComponent> safeThis (this);
+        juce::MessageManager::callAsync ([safeThis, errorMessage]
+        {
+            if (safeThis != nullptr && ! safeThis->isShuttingDown.load())
+            {
+                safeThis->isTonePlaying.store (false);
+                safeThis->toneButton.setButtonText ("START TEST TONE");
+                safeThis->audioStatusLabel.setText ("AUDIO DEVICE ERROR", juce::dontSendNotification);
+                safeThis->audioStatusLabel.setColour (juce::Label::textColourId, juce::Colour (0xfffb7185));
+                safeThis->audioStatusLabel.setTooltip (errorMessage);
+                safeThis->infoLabel.setText ("Trackloom couldn't start the audio device: " + errorMessage,
+                                             juce::dontSendNotification);
+            }
+        });
+    }
+
     void paint (juce::Graphics& g) override
     {
         g.fillAll (juce::Colour (TrackloomColours::background));
-
-        auto area = getLocalBounds().reduced (28);
-        auto header = area.removeFromTop (74);
-        auto content = area;
-        content.removeFromTop (18);
-
-        g.setColour (juce::Colour (TrackloomColours::surface));
-        g.fillRoundedRectangle (header.toFloat(), 12.0f);
-        g.fillRoundedRectangle (content.toFloat(), 12.0f);
-
-        g.setColour (juce::Colour (TrackloomColours::border));
-        g.drawRoundedRectangle (header.toFloat(), 12.0f, 1.0f);
-        g.drawRoundedRectangle (content.toFloat(), 12.0f, 1.0f);
+        drawPanel (g, headerBounds);
+        drawPanel (g, browserBounds);
+        drawPanel (g, arrangementBounds);
+        drawPanel (g, mixerBounds);
 
         g.setColour (juce::Colour (TrackloomColours::purple));
-        g.fillRoundedRectangle (header.removeFromLeft (4).toFloat(), 2.0f);
+        g.fillRoundedRectangle (headerBounds.removeFromLeft (4).toFloat(), 2.0f);
+
+        if (! arrangementBounds.isEmpty())
+        {
+            auto grid = arrangementBounds.withTrimmedLeft (164).withTrimmedTop (62).withTrimmedBottom (12);
+            g.setColour (juce::Colour (TrackloomColours::border).withAlpha (0.42f));
+            for (int x = grid.getX(); x < grid.getRight(); x += 48)
+                g.drawVerticalLine (x, static_cast<float> (grid.getY()), static_cast<float> (grid.getBottom()));
+        }
     }
 
     void resized() override
     {
-        auto area = getLocalBounds().reduced (48);
-        auto header = area.removeFromTop (74).reduced (18, 12);
+        auto area = getLocalBounds().reduced (16);
+        headerBounds = area.removeFromTop (56);
+        area.removeFromTop (10);
 
-        titleLabel.setBounds (header.removeFromTop (29));
-        subtitleLabel.setBounds (header.removeFromTop (18));
-        statusLabel.setBounds (getWidth() - 220, 50, 150, 24);
+        mixerBounds = area.removeFromBottom (174);
+        area.removeFromBottom (10);
 
-        area.removeFromTop (42);
-        auto controls = area.reduced (22, 18);
+        const auto browserWidth = juce::jlimit (190, 230, area.getWidth() / 5);
+        browserBounds = area.removeFromLeft (browserWidth);
+        area.removeFromLeft (10);
+        arrangementBounds = area;
 
-        frequencyLabel.setBounds (controls.removeFromTop (22));
-        controls.removeFromTop (8);
-        frequencySlider.setBounds (controls.removeFromTop (42));
-        controls.removeFromTop (16);
+        auto header = headerBounds.reduced (14, 7);
+        titleLabel.setBounds (header.removeFromLeft (150));
+        projectLabel.setBounds (header.removeFromLeft (260));
+        audioStatusLabel.setBounds (header.removeFromRight (190));
+        auto transport = header.removeFromRight (150);
+        transportPreviewLabel.setBounds (transport.removeFromTop (14));
+        playButton.setBounds (transport.removeFromLeft (38).reduced (2));
+        stopButton.setBounds (transport.removeFromLeft (38).reduced (2));
+        recordButton.setBounds (transport.removeFromLeft (38).reduced (2));
 
-        volumeLabel.setBounds (controls.removeFromTop (22));
-        controls.removeFromTop (8);
-        volumeSlider.setBounds (controls.removeFromTop (42));
-        controls.removeFromTop (18);
+        auto browser = browserBounds.reduced (12);
+        browserHeading.setBounds (browser.removeFromTop (20));
+        browser.removeFromTop (8);
+        searchEditor.setBounds (browser.removeFromTop (28));
+        browser.removeFromTop (8);
+        instrumentsButton.setBounds (browser.removeFromTop (27));
+        browser.removeFromTop (4);
+        samplesButton.setBounds (browser.removeFromTop (27));
+        browser.removeFromTop (4);
+        effectsButton.setBounds (browser.removeFromTop (27));
+        browser.removeFromTop (12);
+        browserHint.setBounds (browser.removeFromTop (38));
+        browser.removeFromTop (10);
+        engineHeading.setBounds (browser.removeFromTop (18));
+        browser.removeFromTop (6);
+        toneButton.setBounds (browser.removeFromTop (32));
+        browser.removeFromTop (8);
+        frequencyLabel.setBounds (browser.removeFromTop (15));
+        frequencySlider.setBounds (browser.removeFromTop (26));
+        levelLabel.setBounds (browser.removeFromTop (15));
+        levelSlider.setBounds (browser.removeFromTop (26));
 
-        startButton.setBounds (controls.removeFromTop (42).withWidth (160));
-        controls.removeFromTop (12);
-        infoLabel.setBounds (controls.removeFromTop (36));
+        auto arrangement = arrangementBounds.reduced (12);
+        arrangementHeading.setBounds (arrangement.removeFromTop (20));
+        arrangement.removeFromTop (8);
+        timelineLabel.setBounds (arrangement.removeFromTop (22));
+        arrangement.removeFromTop (8);
+        const auto laneHeight = 58;
+        const auto laneGap = 8;
+        audioTrack.setBounds (arrangement.removeFromTop (laneHeight));
+        arrangement.removeFromTop (laneGap);
+        instrumentTrack.setBounds (arrangement.removeFromTop (laneHeight));
+        arrangement.removeFromTop (laneGap);
+        drumTrack.setBounds (arrangement.removeFromTop (laneHeight));
+        arrangement.removeFromTop (laneGap);
+        referenceTrack.setBounds (arrangement.removeFromTop (laneHeight));
+
+        auto mixer = mixerBounds.reduced (12);
+        mixerHeading.setBounds (mixer.removeFromTop (18));
+        mixer.removeFromTop (8);
+        infoLabel.setBounds (mixer.removeFromBottom (16));
+        mixer.removeFromBottom (6);
+        const auto stripWidth = 86;
+        audioMixer.setBounds (mixer.removeFromLeft (stripWidth));
+        mixer.removeFromLeft (8);
+        instrumentMixer.setBounds (mixer.removeFromLeft (stripWidth));
+        mixer.removeFromLeft (8);
+        drumMixer.setBounds (mixer.removeFromLeft (stripWidth));
+        mixer.removeFromLeft (8);
+        masterMixer.setBounds (mixer.removeFromLeft (stripWidth));
     }
 
 private:
+    static void drawPanel (juce::Graphics& g, juce::Rectangle<int> bounds)
+    {
+        if (bounds.isEmpty())
+            return;
+
+        g.setColour (juce::Colour (TrackloomColours::surface));
+        g.fillRoundedRectangle (bounds.toFloat(), 9.0f);
+        g.setColour (juce::Colour (TrackloomColours::border));
+        g.drawRoundedRectangle (bounds.toFloat().reduced (0.5f), 9.0f, 1.0f);
+    }
+
     void styleSectionLabel (juce::Label& label)
     {
-        label.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::bold)));
+        label.setFont (juce::Font (juce::FontOptions (10.0f, juce::Font::bold)));
+        label.setColour (juce::Label::textColourId, juce::Colour (TrackloomColours::secondary));
+    }
+
+    void styleSecondaryLabel (juce::Label& label, float fontSize)
+    {
+        label.setFont (juce::Font (juce::FontOptions (fontSize)));
         label.setColour (juce::Label::textColourId, juce::Colour (TrackloomColours::secondary));
     }
 
     TrackloomLookAndFeel lookAndFeel;
-    juce::Label titleLabel, subtitleLabel, statusLabel, frequencyLabel, volumeLabel, infoLabel;
-    juce::TextButton startButton;
-    juce::Slider frequencySlider, volumeSlider;
+
+    juce::Label titleLabel, projectLabel, audioStatusLabel, transportPreviewLabel;
+    juce::TextButton playButton, stopButton, recordButton;
+
+    juce::Label browserHeading, browserHint, engineHeading;
+    juce::TextEditor searchEditor;
+    juce::TextButton instrumentsButton, samplesButton, effectsButton, toneButton;
+    juce::Label frequencyLabel, levelLabel;
+    juce::Slider frequencySlider, levelSlider;
+
+    juce::Label arrangementHeading, timelineLabel;
+    TrackLane audioTrack { "Audio 1" };
+    TrackLane instrumentTrack { "Instrument 1" };
+    TrackLane drumTrack { "Drums" };
+    TrackLane referenceTrack { "Reference" };
+
+    juce::Label mixerHeading, infoLabel;
+    MixerStrip audioMixer { "AUDIO 1" };
+    MixerStrip instrumentMixer { "INSTRUMENT" };
+    MixerStrip drumMixer { "DRUMS" };
+    MixerStrip masterMixer { "MASTER" };
+
+    juce::Rectangle<int> headerBounds, browserBounds, arrangementBounds, mixerBounds;
     std::atomic<bool> isTonePlaying { false };
+    std::atomic<bool> isShuttingDown { false };
     std::atomic<double> frequencyHz { 440.0 };
     std::atomic<double> outputLevel { 0.2 };
     double currentSampleRate = 44100.0;
@@ -263,7 +563,7 @@ private:
         {
             setUsingNativeTitleBar (true);
             setContentOwned (new MainComponent(), true);
-            centreWithSize (760, 520);
+            centreWithSize (1180, 760);
             setResizable (true, true);
             setVisible (true);
         }
