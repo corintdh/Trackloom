@@ -1,5 +1,5 @@
 // Standalone tests and WAV renderer. Build from the repository root:
- //   g++ -std=c++20 src/synth/tests/SynthTests.cpp -o synth-tests
+//   g++ -std=c++20 src/synth/tests/SynthTests.cpp -o synth-tests
 // Run: ./synth-tests            (tests only)
 //      ./synth-tests out-folder (tests, then writes WAV samples into an existing folder)
 #include "../SynthVoice.h"
