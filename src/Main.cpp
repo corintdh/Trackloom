@@ -307,13 +307,6 @@ public:
         setLookAndFeel (nullptr);
     }
 
-    void audioDeviceIOCallback (const float* const*, int,
-                                float* const* outputChannelData,
-                                int numOutputChannels, int numSamples) override
-    {
-        processAudioBlock (outputChannelData, numOutputChannels, numSamples);
-    }
-
     void audioDeviceIOCallbackWithContext (const float* const*, int,
                                            float* const* outputChannelData,
                                            int numOutputChannels, int numSamples,
