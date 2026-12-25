@@ -162,7 +162,7 @@ private:
     juce::Slider levelSlider;
 };
 
-class MainComponent final : public juce::AudioAppComponent
+class MainComponent final : public juce::Component, private juce::AudioIODeviceCallback
 {
 public:
     MainComponent()
@@ -239,6 +239,11 @@ public:
         };
         addAndMakeVisible (toneButton);
 
+        retryAudioButton.setButtonText ("RETRY");
+        retryAudioButton.onClick = [this] { initializeAudioDevice(); };
+        retryAudioButton.setTooltip ("Try initializing the selected audio device again.");
+        addAndMakeVisible (retryAudioButton);
+
         frequencyLabel.setText ("FREQUENCY", juce::dontSendNotification);
         styleSecondaryLabel (frequencyLabel, 9.0f);
         addAndMakeVisible (frequencyLabel);
@@ -289,64 +294,51 @@ public:
 
         setSize (1180, 760);
 
-        // AudioAppComponent reports initialization failures through audioDeviceError().
-        // The app remains open so the user can read the error and correct their device settings.
-        setAudioChannels (0, 2);
+        // Initialize directly so the device manager's error string can be shown in the UI.
+        initializeAudioDevice();
     }
 
     ~MainComponent() override
     {
         isShuttingDown.store (true);
-        shutdownAudio();
+        isTonePlaying.store (false);
+        deviceManager.removeAudioCallback (this);
+        deviceManager.closeAudioDevice();
         setLookAndFeel (nullptr);
     }
 
-    void prepareToPlay (int, double sampleRate) override
+    void audioDeviceIOCallback (const float* const*, int,
+                                float* const* outputChannelData,
+                                int numOutputChannels, int numSamples) override
     {
-        currentSampleRate = sampleRate;
-        phase = 0.0;
+        processAudioBlock (outputChannelData, numOutputChannels, numSamples);
     }
 
-    void getNextAudioBlock (const juce::AudioSourceChannelInfo& bufferToFill) override
+    void audioDeviceIOCallbackWithContext (const float* const*, int,
+                                           float* const* outputChannelData,
+                                           int numOutputChannels, int numSamples,
+                                           const juce::AudioIODeviceCallbackContext&) override
     {
-        auto* output = bufferToFill.buffer;
-        if (output == nullptr)
-            return;
-
-        output->clear (bufferToFill.startSample, bufferToFill.numSamples);
-
-        if (! isTonePlaying.load() || currentSampleRate <= 0.0)
-            return;
-
-        const auto frequency = frequencyHz.load();
-        const auto amplitude = outputLevel.load() * 0.18;
-        const auto phaseIncrement = juce::MathConstants<double>::twoPi * frequency / currentSampleRate;
-
-        for (int sample = 0; sample < bufferToFill.numSamples; ++sample)
-        {
-            const auto value = static_cast<float> (std::sin (phase) * amplitude);
-            phase += phaseIncrement;
-            if (phase >= juce::MathConstants<double>::twoPi)
-                phase -= juce::MathConstants<double>::twoPi;
-
-            for (int channel = 0; channel < output->getNumChannels(); ++channel)
-                output->setSample (channel, bufferToFill.startSample + sample, value);
-        }
+        processAudioBlock (outputChannelData, numOutputChannels, numSamples);
     }
-
-    void releaseResources() override {}
 
     void audioDeviceAboutToStart (juce::AudioIODevice* device) override
     {
         if (device == nullptr)
             return;
 
-        const auto message = "AUDIO READY  •  " + juce::String (device->getCurrentSampleRate(), 0) + " HZ";
+        currentSampleRate = device->getCurrentSampleRate();
+        phase = 0.0;
+        const auto message = "AUDIO READY  •  " + juce::String (currentSampleRate, 0) + " HZ";
         juce::Component::SafePointer<MainComponent> safeThis (this);
         juce::MessageManager::callAsync ([safeThis, message]
         {
             if (safeThis != nullptr && ! safeThis->isShuttingDown.load())
+            {
+                safeThis->audioReady.store (true);
+                safeThis->audioStatusLabel.setColour (juce::Label::textColourId, juce::Colour (TrackloomColours::green));
                 safeThis->audioStatusLabel.setText (message, juce::dontSendNotification);
+            }
         });
     }
 
@@ -357,6 +349,7 @@ public:
         {
             if (safeThis != nullptr && ! safeThis->isShuttingDown.load())
             {
+                safeThis->audioReady.store (false);
                 safeThis->isTonePlaying.store (false);
                 safeThis->toneButton.setButtonText ("START TEST TONE");
                 safeThis->audioStatusLabel.setText ("AUDIO DEVICE STOPPED", juce::dontSendNotification);
@@ -366,20 +359,7 @@ public:
 
     void audioDeviceError (const juce::String& errorMessage) override
     {
-        juce::Component::SafePointer<MainComponent> safeThis (this);
-        juce::MessageManager::callAsync ([safeThis, errorMessage]
-        {
-            if (safeThis != nullptr && ! safeThis->isShuttingDown.load())
-            {
-                safeThis->isTonePlaying.store (false);
-                safeThis->toneButton.setButtonText ("START TEST TONE");
-                safeThis->audioStatusLabel.setText ("AUDIO DEVICE ERROR", juce::dontSendNotification);
-                safeThis->audioStatusLabel.setColour (juce::Label::textColourId, juce::Colour (0xfffb7185));
-                safeThis->audioStatusLabel.setTooltip (errorMessage);
-                safeThis->infoLabel.setText ("Trackloom couldn't start the audio device: " + errorMessage,
-                                             juce::dontSendNotification);
-            }
-        });
+        showAudioErrorAsync (errorMessage);
     }
 
     void paint (juce::Graphics& g) override
@@ -442,7 +422,10 @@ public:
         browser.removeFromTop (10);
         engineHeading.setBounds (browser.removeFromTop (18));
         browser.removeFromTop (6);
-        toneButton.setBounds (browser.removeFromTop (32));
+        auto audioButtons = browser.removeFromTop (32);
+        toneButton.setBounds (audioButtons.removeFromLeft (browser.getWidth() - 78));
+        audioButtons.removeFromLeft (5);
+        retryAudioButton.setBounds (audioButtons);
         browser.removeFromTop (8);
         frequencyLabel.setBounds (browser.removeFromTop (15));
         frequencySlider.setBounds (browser.removeFromTop (26));
@@ -480,6 +463,84 @@ public:
     }
 
 private:
+    void initializeAudioDevice()
+    {
+        deviceManager.removeAudioCallback (this);
+        audioReady.store (false);
+        isTonePlaying.store (false);
+        toneButton.setButtonText ("START TEST TONE");
+        audioStatusLabel.setColour (juce::Label::textColourId, juce::Colour (TrackloomColours::warning));
+        audioStatusLabel.setText ("INITIALIZING AUDIO…", juce::dontSendNotification);
+
+        const auto error = deviceManager.initialise (0, 2, nullptr, true);
+        if (error.isNotEmpty())
+        {
+            showAudioError (error);
+            return;
+        }
+
+        auto* device = deviceManager.getCurrentAudioDevice();
+        if (device == nullptr)
+        {
+            showAudioError ("No audio output device is available. Connect or enable an audio device, then try again.");
+            return;
+        }
+
+        deviceManager.addAudioCallback (this);
+        audioReady.store (true);
+        currentSampleRate = device->getCurrentSampleRate();
+        audioStatusLabel.setColour (juce::Label::textColourId, juce::Colour (TrackloomColours::green));
+        audioStatusLabel.setText ("AUDIO READY  •  " + juce::String (currentSampleRate, 0) + " HZ",
+                                  juce::dontSendNotification);
+        infoLabel.setText ("The studio layout is taking shape. The test tone is ready; project transport, track editing, and mixer routing are still previews.",
+                           juce::dontSendNotification);
+    }
+
+    void showAudioError (const juce::String& errorMessage)
+    {
+        audioReady.store (false);
+        isTonePlaying.store (false);
+        toneButton.setButtonText ("START TEST TONE");
+        audioStatusLabel.setColour (juce::Label::textColourId, juce::Colour (0xfffb7185));
+        audioStatusLabel.setText ("AUDIO DEVICE ERROR", juce::dontSendNotification);
+        audioStatusLabel.setTooltip (errorMessage);
+        infoLabel.setText ("Trackloom couldn't start the audio device: " + errorMessage,
+                           juce::dontSendNotification);
+    }
+
+    void showAudioErrorAsync (const juce::String& errorMessage)
+    {
+        juce::Component::SafePointer<MainComponent> safeThis (this);
+        juce::MessageManager::callAsync ([safeThis, errorMessage]
+        {
+            if (safeThis != nullptr && ! safeThis->isShuttingDown.load())
+                safeThis->showAudioError (errorMessage);
+        });
+    }
+
+    void processAudioBlock (float* const* outputChannelData, int numOutputChannels, int numSamples) noexcept
+    {
+        const auto shouldPlay = isTonePlaying.load() && audioReady.load() && currentSampleRate > 0.0;
+        const auto frequency = frequencyHz.load();
+        const auto amplitude = shouldPlay ? outputLevel.load() * 0.18 : 0.0;
+        const auto phaseIncrement = juce::MathConstants<double>::twoPi * frequency / currentSampleRate;
+
+        for (int sample = 0; sample < numSamples; ++sample)
+        {
+            const auto value = shouldPlay ? static_cast<float> (std::sin (phase) * amplitude) : 0.0f;
+            if (shouldPlay)
+            {
+                phase += phaseIncrement;
+                if (phase >= juce::MathConstants<double>::twoPi)
+                    phase -= juce::MathConstants<double>::twoPi;
+            }
+
+            for (int channel = 0; channel < numOutputChannels; ++channel)
+                if (outputChannelData[channel] != nullptr)
+                    outputChannelData[channel][sample] = value;
+        }
+    }
+
     static void drawPanel (juce::Graphics& g, juce::Rectangle<int> bounds)
     {
         if (bounds.isEmpty())
@@ -510,7 +571,7 @@ private:
 
     juce::Label browserHeading, browserHint, engineHeading;
     juce::TextEditor searchEditor;
-    juce::TextButton instrumentsButton, samplesButton, effectsButton, toneButton;
+    juce::TextButton instrumentsButton, samplesButton, effectsButton, toneButton, retryAudioButton;
     juce::Label frequencyLabel, levelLabel;
     juce::Slider frequencySlider, levelSlider;
 
@@ -527,6 +588,8 @@ private:
     MixerStrip masterMixer { "MASTER" };
 
     juce::Rectangle<int> headerBounds, browserBounds, arrangementBounds, mixerBounds;
+    juce::AudioDeviceManager deviceManager;
+    std::atomic<bool> audioReady { false };
     std::atomic<bool> isTonePlaying { false };
     std::atomic<bool> isShuttingDown { false };
     std::atomic<double> frequencyHz { 440.0 };
