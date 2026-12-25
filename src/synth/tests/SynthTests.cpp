@@ -57,11 +57,68 @@ static void testOscillator()
         }
 }
 
+static void testEnvelopeTransitions()
+{
+    Envelope::Settings settings;
+    settings.attackSeconds = 0.01;
+    settings.decaySeconds = 0.10;
+    settings.sustainLevel = 0.20;
+    settings.releaseSeconds = 0.10;
+
+    Envelope envelope;
+    envelope.prepare (48000.0);
+    envelope.setSettings (settings);
+    envelope.noteOn();
+    for (int i = 0; i < 1000; ++i)
+        envelope.nextSample();
+
+    // Raising sustain above the current decay level must glide, not jump.
+    settings.sustainLevel = 0.95;
+    envelope.setSettings (settings);
+    const float before = envelope.nextSample();
+    const float after = envelope.nextSample();
+    check (after > before && after - before < 0.01f,
+           "raising sustain during decay is smoothed");
+
+    // A repeated note-off must not recalculate the release slope.
+    Envelope singleOff, repeatedOff;
+    singleOff.prepare (48000.0);
+    repeatedOff.prepare (48000.0);
+    singleOff.setSettings (settings);
+    repeatedOff.setSettings (settings);
+    singleOff.noteOn();
+    repeatedOff.noteOn();
+    for (int i = 0; i < 1000; ++i)
+    {
+        singleOff.nextSample();
+        repeatedOff.nextSample();
+    }
+    singleOff.noteOff();
+    repeatedOff.noteOff();
+    for (int i = 0; i < 1000; ++i)
+    {
+        singleOff.nextSample();
+        repeatedOff.nextSample();
+    }
+    repeatedOff.noteOff();
+    for (int i = 0; i < 4000; ++i)
+    {
+        singleOff.nextSample();
+        repeatedOff.nextSample();
+    }
+    check (! singleOff.isActive() && ! repeatedOff.isActive(),
+           "repeated note-off does not prolong release");
+}
+
 static void testVoice()
 {
     SynthVoice v;
     v.prepare (48000.0);
     check (! v.isActive() && v.nextSample() == 0.0f, "silent before a note");
+
+    v.noteOn (69, 0.0f);
+    check (! v.isActive() && v.nextSample() == 0.0f,
+           "zero-velocity note-on does not activate a voice");
 
     v.noteOn (69, 1.0f);
     float previous = 0.0f, biggestJump = 0.0f;
@@ -88,6 +145,13 @@ static void testVoice()
     v.noteOff(); // released before any sample played
     for (int i = 0; i < 10; ++i) v.nextSample();
     check (! v.isActive(), "instant release does not hang");
+
+    v.noteOn (60, 1.0f);
+    for (int i = 0; i < 100; ++i) v.nextSample();
+    v.noteOn (60, 0.0f); // MIDI velocity zero is note-off
+    check (v.isActive(), "zero-velocity note-on releases an active voice");
+    for (int i = 0; i < 12000; ++i) v.nextSample();
+    check (! v.isActive(), "zero-velocity note-on eventually ends the voice");
 }
 
 static void writeWav (const std::string& path, const std::vector<float>& samples)
@@ -110,6 +174,7 @@ static void writeWav (const std::string& path, const std::vector<float>& samples
 int main (int argc, char** argv)
 {
     testOscillator();
+    testEnvelopeTransitions();
     testVoice();
 
     if (argc > 1)
