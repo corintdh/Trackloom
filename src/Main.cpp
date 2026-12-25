@@ -391,7 +391,8 @@ public:
         drawPanel (g, mixerBounds);
 
         g.setColour (juce::Colour (TrackloomColours::purple));
-        g.fillRoundedRectangle (headerBounds.removeFromLeft (4).toFloat(), 2.0f);
+        auto headerAccent = headerBounds;
+        g.fillRoundedRectangle (headerAccent.removeFromLeft (4).toFloat(), 2.0f);
 
         if (! arrangementBounds.isEmpty())
         {
