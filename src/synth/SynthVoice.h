@@ -19,10 +19,17 @@ public:
     void setEnvelope (const Envelope::Settings& s) noexcept { envelope.setSettings (s); }
 
     // MIDI note numbers: 60 is middle C, 69 is A (440 Hz). velocity is 0 to 1.
+    // MIDI defines note-on with velocity zero as a note-off.
     void noteOn (int midiNote, float velocity) noexcept
     {
-        oscillator.setFrequency (440.0 * std::pow (2.0, (std::clamp (midiNote, 0, 127) - 69) / 12.0));
         const auto newGain = std::isfinite (velocity) ? std::clamp (velocity, 0.0f, 1.0f) : 0.0f;
+        if (newGain <= 0.0f)
+        {
+            noteOff();
+            return;
+        }
+
+        oscillator.setFrequency (440.0 * std::pow (2.0, (std::clamp (midiNote, 0, 127) - 69) / 12.0));
         targetGain = newGain;
 
         if (! envelope.isActive())
