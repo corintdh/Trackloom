@@ -32,7 +32,7 @@ public:
                                       ? std::clamp (s.sustainLevel, 0.0, 1.0) : 0.8;
     }
 
-    void reset() noexcept          { stage = Stage::idle; level = 0.0; }
+    void reset() noexcept          { stage = Stage::idle; level = 0.0; releaseStep = 0.0; }
     bool isActive() const noexcept { return stage != Stage::idle; }
 
     // Rises from the current level, so restarting a note does not jump.
@@ -40,7 +40,8 @@ public:
 
     void noteOff() noexcept
     {
-        if (stage == Stage::idle)
+        // A note that is already releasing must keep its original release slope.
+        if (stage == Stage::idle || stage == Stage::release)
             return;
         releaseStep = level / (settings.releaseSeconds * sampleRate);
         stage = Stage::release;
@@ -57,8 +58,26 @@ public:
                 if (level >= 1.0) { level = 1.0; stage = Stage::decay; }
                 break;
             case Stage::decay:
-                level -= (1.0 - settings.sustainLevel) / (settings.decaySeconds * sampleRate);
-                if (level <= settings.sustainLevel) { level = settings.sustainLevel; stage = Stage::sustain; }
+                if (settings.sustainLevel > level)
+                {
+                    // A raised sustain target is approached gradually, not jumped to.
+                    level += std::min (settings.sustainLevel - level,
+                                       1.0 / (0.005 * sampleRate));
+                    if (level >= settings.sustainLevel)
+                    {
+                        level = settings.sustainLevel;
+                        stage = Stage::sustain;
+                    }
+                }
+                else
+                {
+                    level -= (1.0 - settings.sustainLevel) / (settings.decaySeconds * sampleRate);
+                    if (level <= settings.sustainLevel)
+                    {
+                        level = settings.sustainLevel;
+                        stage = Stage::sustain;
+                    }
+                }
                 break;
             case Stage::sustain:
                 // Glide if the sustain setting changes while a note is held.
